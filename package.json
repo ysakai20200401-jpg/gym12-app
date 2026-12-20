@@ -1,0 +1,10 @@
+{
+  "name": "gym12-app",
+  "private": true,
+  "description": "12ラウンド・パーソナルジムアプリ（PWA）",
+  "scripts": {
+    "start": "python3 -m http.server 8931 --directory app --bind 127.0.0.1",
+    "start:lan": "python3 -m http.server 8931 --directory app --bind 0.0.0.0",
+    "test": "node app/tests/engine.test.js"
+  }
+}

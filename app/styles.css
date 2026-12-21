@@ -248,3 +248,20 @@ body:has(.view-workout) { background: var(--navy); }
 .toast { position: fixed; left: 50%; bottom: calc(96px + var(--safe-b)); transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 13px; z-index: 50; max-width: 90vw; }
 .savebanner { position: sticky; top: 0; z-index: 30; background: var(--hard); color: #fff; padding: 8px 14px; font-size: 13px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
 .savebanner button { background: #fff; color: var(--hard); border-radius: 8px; padding: 4px 10px; font-weight: 700; }
+
+/* セット内2種目の並列表示 */
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pair-card { background: var(--navy2); border-radius: 14px; padding: 8px; border: 2px solid transparent; display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 12px; }
+.pair-card img { width: 100%; height: 72px; object-fit: cover; border-radius: 10px; }
+.pair-card .pc-top { display: flex; gap: 4px; align-items: center; }
+.pair-card .pc-st { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 6px; background: rgba(255,255,255,.12); color: #CFE2E4; }
+.pair-card .pc-nm { font-size: 16px; line-height: 1.25; }
+.pair-card small { color: #9FC2C6; }
+.pair-card .pc-rec { color: #E6F0F1; font-size: 11px; text-decoration: underline; text-decoration-color: rgba(255,255,255,.3); }
+.pair-card.now { border-color: var(--c); background: color-mix(in srgb, var(--c) 22%, var(--navy2)); }
+.pair-card.now .pc-st { background: var(--teal); color: #fff; }
+.pair-card.done { opacity: .55; }
+.wk-restnext .pair { margin: 8px 0; }
+.btn.sm { min-height: 40px; font-size: 13px; }
+.wk .wk-time { font-size: clamp(72px, 24vw, 116px); }
+.rno small { font-size: 9px; color: #9FC2C6; letter-spacing: .05em; }

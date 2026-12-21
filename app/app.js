@@ -150,20 +150,20 @@
     const C = E.candidates(S);
     let resume = '';
     if (a && a.status === 'prep') resume = `<button class="card cta-sub" data-act="openMenu">作成済みのメニューを開く <span>›</span></button>`;
-    if (a && a.status === 'active') resume = `<button class="card cta-sub warn" data-act="resumePrompt">中断中のセッションがあります（ROUND ${pad2(curRound(a) + 1)}） <span>›</span></button>`;
+    if (a && a.status === 'active') resume = `<button class="card cta-sub warn" data-act="resumePrompt">中断中のセッションがあります（SET ${pad2(curRound(a) + 1)}） <span>›</span></button>`;
     if (a && a.status === 'evaluating') resume = `<button class="card cta-sub warn" data-act="go" data-to="evaluate" data-sid="${a.id}">終了後の評価が未入力です <span>›</span></button>`;
     const hard = Object.values(L.diff).filter(d => d.label === 'hard').length, easy = Object.values(L.diff).filter(d => d.label === 'easy').length;
     return `
     <div class="home">
       <div class="hero">
-        <div class="eyebrow">GYM / 12 ROUNDS</div>
-        <h1>今日の12ラウンド</h1>
-        <p>12ラウンド × 2種目 ｜ 運動 36分 ＋ 休憩 5分30秒<br>標準所要時間 <b>41分30秒</b></p>
+        <div class="eyebrow">GYM / 12 SETS</div>
+        <h1>今日の12セット</h1>
+        <p>12セット（1セット＝2種目 × 各1分30秒）<br>セット間インターバル 30秒 ｜ 合計 <b>41分30秒</b></p>
       </div>
       ${resume}
       ${(!a || a.status === 'done') ? `<button class="cta" data-act="newMenu">今日のメニューを作る</button>` : ''}
       <div class="grid2">
-        <div class="card stat"><div class="k">前回</div><div class="v">${last ? fmtDate(last.startedAt) : '—'}</div><div class="s">${last ? `実施 ${last.slots.filter(s => s.status === 'done').length}/24 枠` : 'まだ記録がありません'}</div></div>
+        <div class="card stat"><div class="k">前回</div><div class="v">${last ? fmtDate(last.startedAt) : '—'}</div><div class="s">${last ? `実施 ${last.slots.filter(s => s.status === 'done').length}/24 種目` : 'まだ記録がありません'}</div></div>
         <div class="card stat"><div class="k">学習状況</div><div class="v">${lblTag('hard')} ${hard}　${lblTag('easy')} ${easy}</div><div class="s">抽選候補 ${C.cands.length} 種目${C.held.length ? `・保留 ${C.held.length}` : ''}</div></div>
       </div>
       <nav class="menu">
@@ -213,12 +213,12 @@
         const cell = i => {
           const s = se.slots[i], ex = exById[s.exId], l = labelOf(s.exId, s.machineId, L);
           return `<button class="cell" data-act="slot" data-i="${i}" style="--c:${catById[s.cat].color}">
-            <span class="ab">${s.ab}</span>
+            <span class="ab">${s.ab === 'A' ? 1 : 2}</span>
             <span class="nm">${esc(ex.name)}${s.locked ? ' <i class="lock">固定</i>' : ''}</span>
             <span class="meta">${esc(catById[s.cat].name)} · ${lblTag(l)}</span>
           </button>`;
         };
-        rounds += `<div class="round"><div class="rno"><b>${pad2(r + 1)}</b><span>${pad2(Math.floor(r * 210 / 60))}:${pad2(r * 210 % 60)}</span></div>${cell(r * 2)}${cell(r * 2 + 1)}</div>`;
+        rounds += `<div class="round"><div class="rno"><small>SET</small><b>${pad2(r + 1)}</b><span>${pad2(Math.floor(r * 210 / 60))}:${pad2(r * 210 % 60)}</span></div>${cell(r * 2)}${cell(r * 2 + 1)}</div>`;
       }
     }
     return `${back('home', '今日のメニュー')}
@@ -269,8 +269,8 @@
     const paused = t.mode !== 'running';
     const rem = E.clockRemaining(t, now) / 1000;
     const head = `<header class="wk-top">
-        <div class="wk-round">ROUND <b>${pad2(ph.round + 1)}</b> / 12</div>
-        <div class="wk-ab ${isRest ? 'rest' : ''}">${isRest ? '休憩' : ph.ab + (ph.ab === 'A' ? ' 前半' : ' 後半')}</div>
+        <div class="wk-round">SET <b>${pad2(ph.round + 1)}</b> / 12</div>
+        <div class="wk-ab ${isRest ? 'rest' : ''}">${isRest ? 'インターバル' : (ph.ab === 'A' ? '1種目目' : '2種目目')}</div>
         <div class="wk-icons">
           <button class="iconbtn sm ${S.settings.sound ? '' : 'off'}" data-act="toggleSet" data-k="sound" aria-label="音">${S.settings.sound ? '音' : '消音'}</button>
           <button class="iconbtn sm ${S.settings.vibrate ? '' : 'off'}" data-act="toggleSet" data-k="vibrate" aria-label="振動">振動</button>
@@ -282,34 +282,46 @@
         <div class="wk-bar"><i id="wk-bar" style="width:${100 - rem / ph.dur * 100}%"></i></div>
         <div id="wk-cue" class="wk-cue"></div>
       </div>`;
+    // セット内の2種目を並べて表示するカード
+    const pairCard = (i, role) => {
+      const s = se.slots[i], e = exById[s.exId], m = mById[s.machineId];
+      const uni = S.exercises[s.exId].unilateral;
+      const st = { now: '実施中', next: 'このあと', first: '1種目目', second: '2種目目', done: s.status === 'done' ? '完了' : s.status === 'skipped' ? 'スキップ' : '済' }[role];
+      return `<div class="pair-card ${role}" style="--c:${catById[s.cat].color}">
+        <div class="pc-top"><span class="pc-st">${st}</span>${s.changeReason ? '<span class="chip sm alt">変更</span>' : ''}</div>
+        <img src="${img(m.photos[0])}" data-act="lightbox" data-p="${m.photos[0]}" alt="器具写真">
+        <div>${catChip(s.cat, true)}${uni ? ' <span class="chip sm alt">左右45秒</span>' : ''}</div>
+        <b class="pc-nm">${esc(e.name)}</b>
+        <small>${esc(m.name)}</small>
+        <div class="pc-rec" data-act="record" data-i="${i}">${machineInfo(s)}</div>
+      </div>`;
+    };
     let body;
     if (!isRest) {
-      const uni = S.exercises[cur.exId].unilateral;
+      const r = ph.round, other = curIdx ^ 1, first = ph.ab === 'A';
+      const canSwap = first && E.canSwapPair(se.slots, r);
       body = `
-      <section class="wk-ex" style="--c:${catById[cur.cat].color}">
-        <img src="${img(mById[cur.machineId].photos[0])}" data-act="lightbox" data-p="${mById[cur.machineId].photos[0]}" alt="器具写真">
-        <div><div>${catChip(cur.cat, true)} ${cur.changeReason ? '<span class="chip sm alt">変更</span>' : ''}${uni ? '<span class="chip sm alt">左右 45秒で交代</span>' : ''}</div>
-          <h2>${esc(ex.name)}</h2><small>${esc(mById[cur.machineId].name)}</small></div>
-      </section>
       ${timer}
+      <section class="pair">
+        ${pairCard(curIdx, 'now')}
+        ${pairCard(other, first ? 'next' : 'done')}
+      </section>
+      ${canSwap ? `<button class="btn ghost wide sm" data-act="orderSwap">「${esc(exById[se.slots[other].exId].name)}」から始める（1:30から）</button>` : ''}
       <div class="wk-fig fig" data-fig="${ex.pose}" id="wkfig"></div>
-      <section class="wk-next" data-act="record" data-i="${curIdx}">
-        <div class="k">記録・座席メモ</div><div class="v">${machineInfo(cur)}</div>
-      </section>
-      ${nx ? `<section class="wk-next">
+      ${!first ? (nx ? `<section class="wk-next">
         <img src="${img(mById[nx.machineId].photos[0])}" alt="">
-        <div><div class="k">次 ${nx.ab === 'A' ? '（休憩のあと）' : ''}</div><div class="v"><b>${esc(nex.name)}</b>　${machineInfo(nx)}</div></div>
-      </section>` : '<section class="wk-next"><div class="k">次</div><div class="v">最後の種目です。終わったら評価へ。</div></section>'}`;
+        <div><div class="k">このあと インターバル30秒 → SET ${pad2(nx.round + 1)}</div><div class="v"><b>${esc(nex.name)}</b> ／ ${esc(exById[se.slots[nextIdx ^ 1].exId].name)}</div></div>
+      </section>` : '<section class="wk-next"><div class="k">次</div><div class="v">最後の種目です。終わったら評価へ。</div></section>') : ''}`;
     } else {
+      const r = nx.round, a = r * 2;
       body = `${timer}
-      <section class="wk-restnext" style="--c:${catById[nx.cat].color}">
-        <div class="k">次の準備 — ROUND ${pad2(nx.round + 1)} A</div>
-        <div class="row"><img src="${img(mById[nx.machineId].photos[0])}" data-act="lightbox" data-p="${mById[nx.machineId].photos[0]}" alt="">
-          <div><div>${catChip(nx.cat, true)}</div><h2>${esc(nex.name)}</h2><small>${esc(mById[nx.machineId].name)}</small></div></div>
-        <div class="wk-fig fig" data-fig="${nex.pose}" id="wkfig"></div>
-        <div class="v" data-act="record" data-i="${nextIdx}">${machineInfo(nx)}　<u>記録・メモ</u></div>
+      <section class="wk-restnext">
+        <div class="k">インターバル — 次は SET ${pad2(r + 1)}（どちらから始めてもOK）</div>
+        <div class="pair">${pairCard(a, 'first')}${pairCard(a + 1, 'second')}</div>
+        ${E.canSwapPair(se.slots, r) ? '<button class="btn ghost wide sm" data-act="orderSwap">順番を入れ替える</button>' : ''}
+        <div class="wk-fig fig" data-fig="${exById[se.slots[a].exId].pose}" id="wkfig"></div>
       </section>
-      <button class="btn ghost wide" data-act="extend">休憩 ＋30秒</button>`;
+      <button class="btn ghost wide" data-act="extend">インターバル ＋30秒</button>`;
     }
     const overlay = paused ? `<div class="wk-paused">
         <p>${t.mode === 'waiting' ? '準備待ち — 準備ができたら再開' : '一時停止中'}</p>
@@ -436,7 +448,7 @@
     const e = s0.eval || {};
     const answered = e.feel && e.ach;
     const open = editing || ui.open[se.id + g.key] || !answered;
-    const where = g.idx.map(i => `R${pad2(se.slots[i].round + 1)} ${se.slots[i].ab}`).join('・');
+    const where = g.idx.map(i => `S${pad2(se.slots[i].round + 1)}-${se.slots[i].ab === 'A' ? 1 : 2}`).join('・');
     const btns = (field, list) => list.map(o => `<button class="opt ${e[field] === o.id ? 'on' : ''}" data-act="ans" data-g="${g.idx.join(',')}" data-f="${field}" data-v="${o.id}">${o.label}</button>`).join('');
     return `<div class="card ev ${answered && !open ? 'collapsed' : ''}" style="--c:${catById[s0.cat].color}">
       <div class="evhead" data-act="evToggle" data-k="${esc(se.id + g.key)}">
@@ -461,11 +473,11 @@
     const answered = groups.filter(g => { const e = se.slots[g.idx[0]].eval; return e && e.feel && e.ach; }).length;
     return `<header class="bar"><span></span><h1>終了後の評価</h1><span></span></header>
     <div class="pad">
-      <div class="card hero2"><b>おつかれさまでした</b><p>実施 ${nDone}/24 枠${se.aborted ? '（途中終了・実施分を保存）' : ''}。種目ごとに2問タップで答えてください。未回答はそのまま「未評価」として残ります。</p>
+      <div class="card hero2"><b>おつかれさまでした</b><p>実施 ${nDone}/24 種目${se.aborted ? '（途中終了・実施分を保存）' : ''}。種目ごとに2問タップで答えてください。未回答はそのまま「未評価」として残ります。</p>
         <div class="progress"><i style="width:${groups.length ? answered / groups.length * 100 : 100}%"></i></div><small>${answered}/${groups.length} 回答済み</small></div>
       ${groups.map(g => evalCard(se, g)).join('') || '<p class="fine">評価する種目はありません。</p>'}
       ${skipped.length ? `<div class="card"><b>実施しなかった枠</b><p class="fine">混雑や待ち時間によるスキップで「きつい」とは判定しません。</p>
-        ${skipped.map(([s, i]) => `<div class="skiprow"><span>R${pad2(s.round + 1)} ${s.ab}　${esc(exById[s.exId].name)}</span><span class="fine">${s.changeReason === 'crowd' ? '混雑' : s.status === 'notdone' ? '未実施' : 'スキップ'}</span></div>`).join('')}</div>` : ''}
+        ${skipped.map(([s, i]) => `<div class="skiprow"><span>S${pad2(s.round + 1)}-${s.ab === 'A' ? 1 : 2}　${esc(exById[s.exId].name)}</span><span class="fine">${s.changeReason === 'crowd' ? '混雑' : s.status === 'notdone' ? '未実施' : 'スキップ'}</span></div>`).join('')}</div>` : ''}
     </div>
     <footer class="foot"><button class="btn primary wide" data-act="saveEval">保存して次回の調整を見る</button></footer>`;
   }
@@ -506,7 +518,7 @@
       body = list.map(s => {
         const n = s.slots.filter(x => x.status === 'done').length;
         const h = s.slots.filter(x => x.eval && x.eval.feel === 'hard').length, e = s.slots.filter(x => x.eval && x.eval.feel === 'easy').length;
-        return `<button class="card histrow" data-act="go" data-to="historyDetail" data-sid="${s.id}"><div><b>${fmtDate(s.startedAt)}</b><small>実施 ${n}/24${s.aborted ? '・途中終了' : ''}</small></div><div>${lblTag('hard')}${h} ${lblTag('easy')}${e} ›</div></button>`;
+        return `<button class="card histrow" data-act="go" data-to="historyDetail" data-sid="${s.id}"><div><b>${fmtDate(s.startedAt)}</b><small>実施 ${n}/24 種目${s.aborted ? '・途中終了' : ''}</small></div><div>${lblTag('hard')}${h} ${lblTag('easy')}${e} ›</div></button>`;
       }).join('') || '<p class="fine">まだ履歴がありません。</p>';
     } else {
       const per = {};
@@ -519,7 +531,7 @@
         const d = ks.length ? L.diff[ks[0]] : null;
         const open = ui.open['ex' + e.id];
         return `<div class="card"><button class="rowbtn" data-act="evToggle" data-k="ex${e.id}"><span><b>${esc(e.name)}</b>　${lblTag(d ? d.label : 'unrated')}${d ? ` <small>${d.score.toFixed(2)}</small>` : ''}</span><span>${per[e.id].length}件 ${open ? '▲' : '▼'}</span></button>
-          ${open ? per[e.id].map(({ s, sl }) => `<div class="skiprow"><span>${fmtDate(s.startedAt)} R${pad2(sl.round + 1)}${sl.ab}</span><span class="fine">${[feelJa(sl.eval.feel), achJa(sl.eval.ach), reasonJa(sl.eval.reason)].filter(Boolean).join('・') || '未回答'}</span></div>`).join('') : ''}</div>`;
+          ${open ? per[e.id].map(({ s, sl }) => `<div class="skiprow"><span>${fmtDate(s.startedAt)} S${pad2(sl.round + 1)}-${sl.ab === 'A' ? 1 : 2}</span><span class="fine">${[feelJa(sl.eval.feel), achJa(sl.eval.ach), reasonJa(sl.eval.reason)].filter(Boolean).join('・') || '未回答'}</span></div>`).join('') : ''}</div>`;
       }).join('') || '<p class="fine">まだ評価がありません。</p>';
     }
     return `${back('home', '履歴')}
@@ -536,7 +548,7 @@
     <div class="pad">
       <p class="fine pad0">回答を修正すると、次回の難易度は履歴から計算し直されます（二重集計しません）。</p>
       ${groups.map(g => evalCard(se, g)).join('')}
-      <div class="card">${se.slots.filter(s => !['done', 'unconfirmed'].includes(s.status)).map(s => `<div class="skiprow"><span>R${pad2(s.round + 1)} ${s.ab}　${esc(exById[s.exId].name)}</span><span class="fine">実施なし</span></div>`).join('') || '<p class="fine">全枠を実施しました。</p>'}</div>
+      <div class="card">${se.slots.filter(s => !['done', 'unconfirmed'].includes(s.status)).map(s => `<div class="skiprow"><span>S${pad2(s.round + 1)}-${s.ab === 'A' ? 1 : 2}　${esc(exById[s.exId].name)}</span><span class="fine">実施なし</span></div>`).join('') || '<p class="fine">全枠を実施しました。</p>'}</div>
       <button class="btn danger wide" data-act="delAsk">この記録を削除</button>
     </div>`;
   }
@@ -599,7 +611,7 @@
       </div>
       <div class="card">
         <b>このアプリについて</b>
-        <p class="fine">Gym12 v1.0 ／ 12ラウンド×2種目。重量・回数の自動処方、消費カロリー推定、カメラによるフォーム判定、共有は行いません。動作図はオリジナルの簡易図です。実機の説明板と合わせて確認してください。</p>
+        <p class="fine">Gym12 v1.1 ／ 12セット×2種目。重量・回数の自動処方、消費カロリー推定、カメラによるフォーム判定、共有は行いません。動作図はオリジナルの簡易図です。実機の説明板と合わせて確認してください。</p>
         <button class="btn danger wide" data-act="resetAsk">すべてのデータを消去</button>
       </div>
     </div>`;
@@ -767,6 +779,15 @@
       ev[0].elapsed = elapsed;
       handleEvents(se, ev); if (se.status === 'active') render();
     },
+    orderSwap() {
+      const se = active(), t = se.timer, ph = PHASES[t.idx], now = Date.now();
+      const r = ph.type === 'work' ? ph.round : PHASES[t.idx + 1].round;
+      if (ph.type === 'work' && ph.ab !== 'A') return;
+      if (!E.swapPair(se.slots, r)) return;
+      if (ph.type === 'work') { E.clockRestartPhase(t, now, PHASES); cueFlags = {}; toast('順番を入れ替えました（1:30から）'); }
+      else toast('順番を入れ替えました');
+      snapshot(se); render();
+    },
     swap() {
       const se = active(), t = se.timer, ph = PHASES[t.idx];
       const i = ph.type === 'work' ? ph.slot : nextWorkSlot(t.idx);
@@ -814,7 +835,7 @@
     endNow() { ui.sheet = null; finishWorkout(active(), true); },
     resumePrompt() {
       const se = active();
-      ui.sheet = { type: 'confirm', title: '中断したセッションがあります', body: `ROUND ${pad2(curRound(se) + 1)} の途中で止まっています。中断位置から再開するか、ここまでの分で終了するかを選んでください。`, buttons: [{ label: '中断位置から再開', act: 'resumeSession', cls: 'primary' }, { label: '終了して評価へ', act: 'endNow', cls: 'ghost' }, { label: 'あとで', act: 'closeSheet', cls: 'ghost' }] };
+      ui.sheet = { type: 'confirm', title: '中断したセッションがあります', body: `SET ${pad2(curRound(se) + 1)} の途中で止まっています。中断位置から再開するか、ここまでの分で終了するかを選んでください。`, buttons: [{ label: '中断位置から再開', act: 'resumeSession', cls: 'primary' }, { label: '終了して評価へ', act: 'endNow', cls: 'ghost' }, { label: 'あとで', act: 'closeSheet', cls: 'ghost' }] };
       renderSheet();
     },
     resumeSession() { ui.sid = S.activeId; go('workout'); },

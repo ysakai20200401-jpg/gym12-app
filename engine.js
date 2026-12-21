@@ -329,12 +329,30 @@
     t.lastTick = now;
     return ev;
   }
+  // セット内の2種目の順番を入れ替える（位置 round/ab は固定、中身だけ交換）
+  const SWAP_FIELDS = ['plannedExId', 'exId', 'machineId', 'cat', 'status', 'locked', 'changeReason', 'weight', 'reps', 'memo', 'secs', 'eval'];
+  function canSwapPair(slots, r) {
+    const a = slots[r * 2], b = slots[r * 2 + 1];
+    return !!(a && b && a.status === 'planned' && b.status === 'planned');
+  }
+  function swapPair(slots, r) {
+    if (!canSwapPair(slots, r)) return false;
+    const a = slots[r * 2], b = slots[r * 2 + 1];
+    for (const f of SWAP_FIELDS) { const v = a[f]; a[f] = b[f]; b[f] = v; }
+    return true;
+  }
+  // 今のフェーズを最初からやり直す（1種目目を入れ替えたとき用）
+  function clockRestartPhase(t, now, phases) {
+    const d = phases[t.idx].dur * 1000;
+    if (t.mode === 'running') t.end = now + d; else t.remaining = d;
+  }
   function clockExtend(t, sec) { if (t.mode === 'running') t.end += sec * 1000; else t.remaining = (t.remaining || 0) + sec * 1000; }
 
   const API = {
     N_SLOTS, WORK_SEC, REST_SEC, ROUNDS, TOTAL_SEC, EXCLUDED_REASONS, HOLD_REASONS,
     mulberry32, keyOf, learn, candidates, pickMachine, generate, alternatives, validate, pairBanned, capacity,
     buildPhases, clockStart, clockTick, clockRemaining, clockPause, clockResume, clockSkip, clockExtend,
+    canSwapPair, swapPair, clockRestartPhase,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.GymEngine = API;

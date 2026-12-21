@@ -187,4 +187,34 @@ test('表示: 掲載種目すべてに動作ガイド6項目と見本ポーズ�
   });
 });
 
+test('構成: 12セット、各セット=2種目×90秒、セット間インターバル30秒×11回', () => {
+  const P = E.buildPhases();
+  const sets = new Set(P.filter(p => p.type === 'work').map(p => p.round));
+  assert.strictEqual(sets.size, 12);
+  for (let r = 0; r < 12; r++) {
+    const w = P.filter(p => p.type === 'work' && p.round === r);
+    assert.strictEqual(w.length, 2); w.forEach(p => assert.strictEqual(p.dur, 90));
+  }
+  const rests = P.filter(p => p.type === 'rest');
+  assert.strictEqual(rests.length, 11); rests.forEach(p => assert.strictEqual(p.dur, 30));
+  // 休憩は必ずセットの2種目目のあと（セット内には挟まない）
+  P.forEach((p, i) => { if (p.type === 'rest') { assert.strictEqual(P[i - 1].ab, 'B'); assert.strictEqual(P[i + 1].ab, 'A'); } });
+});
+
+test('順番入れ替え: セット内の2種目を交換でき、実施済みのセットは交換しない', () => {
+  const st = baseState(true); const { cands } = E.candidates(st);
+  const r = E.generate({ cands, seed: 5 });
+  const slots = r.slots.map((s, i) => Object.assign({ round: i >> 1, ab: i % 2 ? 'B' : 'A', status: 'planned', weight: '', reps: '' }, s));
+  const a = slots[4].exId, b = slots[5].exId;
+  assert.ok(E.swapPair(slots, 2));
+  assert.strictEqual(slots[4].exId, b); assert.strictEqual(slots[5].exId, a);
+  assert.strictEqual(slots[4].ab, 'A'); assert.strictEqual(slots[4].round, 2);
+  slots[6].status = 'done';
+  assert.strictEqual(E.swapPair(slots, 3), false);
+  // 1種目目の途中で入れ替えたらタイマーは1:30からやり直し
+  const P = E.buildPhases(); const t = E.clockStart(0);
+  E.clockRestartPhase(t, 40000, P);
+  assert.strictEqual(E.clockRemaining(t, 40000), 90000);
+});
+
 console.log(`\n${pass} passed`);

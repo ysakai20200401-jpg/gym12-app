@@ -151,7 +151,7 @@
       pose: 'pushdown' },
   ];
 
-  const FEEL = [{ id: 'hard', label: 'キツかった' }, { id: 'easy', label: '楽だった' }];
+  const FEEL = [{ id: 'hard', label: 'キツかった' }, { id: 'normal', label: '普通' }, { id: 'easy', label: '楽だった' }];
   const ACH = [
     { id: 'done', label: 'ちゃんとこなせた' }, { id: 'little', label: '少しサボった' },
     { id: 'medium', label: 'まあまあサボった' }, { id: 'impossible', label: '無理だった' },

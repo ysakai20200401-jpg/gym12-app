@@ -98,13 +98,25 @@ test('兼用機を除外すると、その機械を使う全種目が外れる',
   assert.ok(!ids.includes('fly') && !ids.includes('rear_delt'));
 });
 
-test('学習: 最新キツかった・前回楽だった → 3÷5＝0.60で「きつい」', () => {
+test('学習: 最新キツかった・前回楽だった → 3÷5＝0.60で「普通」（3段階: 2/3以上きつい・1/3以下楽）', () => {
   const L = E.learn([
     fakeSession(2, [slot('leg_press', 'm8506', { feel: 'hard', ach: 'done' })]),
     fakeSession(1, [slot('leg_press', 'm8506', { feel: 'easy', ach: 'done' })]),
   ]);
   const d = L.diff['leg_press@m8506'];
-  assert.strictEqual(d.score.toFixed(2), '0.60'); assert.strictEqual(d.label, 'hard');
+  assert.strictEqual(d.score.toFixed(2), '0.60'); assert.strictEqual(d.label, 'normal');
+});
+
+test('学習: 普通=0.5点。普通だけなら「普通」、きつい2回なら「きつい」、境界2/3は「きつい」', () => {
+  const one = feel => E.learn([fakeSession(1, [slot('fly', 'm8481', { feel, ach: 'done' })])]).diff['fly@m8481'];
+  assert.strictEqual(one('normal').score, 0.5); assert.strictEqual(one('normal').label, 'normal');
+  const L = E.learn([
+    fakeSession(3, [slot('fly', 'm8481', { feel: 'hard', ach: 'done' })]),
+    fakeSession(2, [slot('fly', 'm8481', { feel: 'normal', ach: 'done' })]),
+    fakeSession(1, [slot('fly', 'm8481', { feel: 'easy', ach: 'done' })]),
+  ]).diff['fly@m8481'];
+  assert.strictEqual(L.score, 4 / 6); assert.strictEqual(L.label, 'hard');
+  assert.strictEqual(E.labelOfScore(1 / 3), 'easy'); assert.strictEqual(E.labelOfScore(0.5), 'normal');
 });
 
 test('学習: 同日複数回は平均1件、直近3セッションのみ、混雑・時間不足は集計外', () => {
@@ -120,8 +132,8 @@ test('学習: 同日複数回は平均1件、直近3セッションのみ、混�
   assert.strictEqual(d.score, 1.5 / 6); assert.strictEqual(d.label, 'easy');
 });
 
-test('評価: 2×4の全8通りが保存・集計でき、未回答と無理だったを区別する', () => {
-  for (const feel of ['hard', 'easy']) for (const ach of ['done', 'little', 'medium', 'impossible']) {
+test('評価: 3×4の全12通りが保存・集計でき、未回答と無理だったを区別する', () => {
+  for (const feel of ['hard', 'normal', 'easy']) for (const ach of ['done', 'little', 'medium', 'impossible']) {
     const L = E.learn([fakeSession(1, [slot('fly', 'm8481', { feel, ach })])]);
     assert.strictEqual(L.diff['fly@m8481'].label, feel);
     assert.strictEqual(L.ach['fly@m8481'].ach, ach);
@@ -215,6 +227,123 @@ test('順番入れ替え: セット内の2種目を交換でき、実施済み�
   const P = E.buildPhases(); const t = E.clockStart(0);
   E.clockRestartPhase(t, 40000, P);
   assert.strictEqual(E.clockRemaining(t, 40000), 90000);
+});
+
+/* ---------- モード（マシン／HIIT／ミックス） ---------- */
+const H = require('../hiit.js');
+function modeState(enableAll) {
+  const st = baseState(enableAll);
+  H.HIIT.forEach(e => st.exercises[e.id] = { enabled: e.enabled });
+  return st;
+}
+const kinds = slots => slots.map(s => s.kind).join('');
+
+test('HIIT: Excelの94種目を収録し、抽選対象74・除外20、全種目に分類・動作例・負荷の目安がある', () => {
+  assert.strictEqual(H.HIIT.length, 94);
+  assert.strictEqual(H.HIIT.filter(e => e.enabled).length, 74);
+  const cats = new Set(H.HIIT_CATS.map(c => c.id));
+  H.HIIT.forEach(e => {
+    assert.ok(cats.has(e.cat), e.id); assert.ok(e.desc, e.id);
+    ['cardio', 'load', 'diff'].forEach(k => assert.ok(e[k] >= 1 && e[k] <= 5, e.id + k));
+    assert.ok(['none', 'alt', 'half'].includes(e.side), e.id);
+  });
+  assert.strictEqual(new Set(E.ALL_EX.map(e => e.id)).size, E.ALL_EX.length); // マシンとHIITでIDが重ならない
+});
+
+test('時間: マシン=各セット前に準備30秒・インターバルなし（42:00）／HIIT=セット間30秒（41:30）／ミックス=前半準備・後半インターバル', () => {
+  const M = E.buildPhases('machine');
+  assert.strictEqual(M.filter(p => p.type === 'rest').length, 0);
+  assert.strictEqual(M.filter(p => p.type === 'prep').length, 12);
+  for (let r = 0; r < 12; r++) { const i = M.findIndex(p => p.type === 'work' && p.round === r); assert.strictEqual(M[i - 1].type, 'prep'); assert.strictEqual(M[i - 1].dur, 30); }
+  assert.strictEqual(E.totalSec(M), 2520);
+  const HP = E.buildPhases('hiit');
+  assert.strictEqual(HP.filter(p => p.type === 'prep').length, 0);
+  assert.strictEqual(HP.filter(p => p.type === 'rest').length, 11);
+  assert.strictEqual(E.totalSec(HP), 2490); assert.strictEqual(E.TOTAL_SEC, 2490);
+  const X = E.buildPhases('mix');
+  for (let r = 0; r < 12; r++) {
+    const i = X.findIndex(p => p.type === 'work' && p.round === r);
+    if (r < 6) assert.strictEqual(X[i - 1].type, 'prep');
+    else assert.strictEqual(X[i - 1].type, 'rest');
+  }
+  assert.strictEqual(E.totalSec(X), 2520);
+  // 2種目ずつ（A→B）で、セット内に準備や休憩は挟まない
+  [M, HP, X].forEach(P => P.forEach((p, i) => { if (p.ab === 'A') assert.strictEqual(P[i + 1].ab, 'B'); }));
+});
+
+test('被りなし: HIITモードは24枠すべて別種目、分類の連続なし・同じ主部位のペアなし（100通り）', () => {
+  const st = modeState(false);
+  for (let seed = 1; seed <= 100; seed++) {
+    const r = E.generatePlan({ mode: 'hiit', state: st, seed });
+    assert.ok(r.ok, 'seed ' + seed + ' ' + r.reason);
+    assert.strictEqual(kinds(r.slots), 'hiit'.repeat(24));
+    assert.strictEqual(new Set(r.slots.map(s => s.exId)).size, 24);
+    const v = E.validate(r.slots);
+    assert.deepStrictEqual(v.issues, [], 'seed ' + seed);
+    r.slots.forEach(s => assert.ok(st.exercises[s.exId].enabled));
+  }
+});
+
+test('被りなし: ミックスは前半12枠マシン・後半12枠HIITで、全24枠が別種目（100通り）', () => {
+  const st = modeState(false);
+  for (let seed = 1; seed <= 100; seed++) {
+    const r = E.generatePlan({ mode: 'mix', state: st, seed });
+    assert.ok(r.ok, 'seed ' + seed + ' ' + r.reason);
+    assert.strictEqual(kinds(r.slots), 'machine'.repeat(12) + 'hiit'.repeat(12));
+    assert.strictEqual(new Set(r.slots.map(s => s.exId)).size, 24);
+    const v = E.validate(r.slots);
+    assert.deepStrictEqual(v.issues, [], 'seed ' + seed);
+    const mc = {}; r.slots.slice(0, 12).forEach(s => mc[s.cat] = (mc[s.cat] || 0) + 1);
+    D.CATS.forEach(c => assert.strictEqual(mc[c.id], 2)); // マシン6分類×2回
+  }
+});
+
+test('被り最小: マシンモードは種目が足りない分だけ再登場（初期14種目→再登場10回）、3セット以上離す', () => {
+  const st = modeState(false);
+  const en = D.EXERCISES.filter(e => e.enabled);
+  const need = D.CATS.reduce((s, c) => s + Math.max(0, 4 - en.filter(e => e.cat === c.id).length), 0);
+  for (let seed = 1; seed <= 50; seed++) {
+    const r = E.generatePlan({ mode: 'machine', state: st, seed });
+    assert.ok(r.ok, 'seed ' + seed + ' ' + r.reason);
+    const v = E.validate(r.slots);
+    assert.deepStrictEqual(v.issues, []);
+    assert.strictEqual(v.repeats, need, 'seed ' + seed);
+  }
+  // 全種目を有効にしても、分類ごとの不足分だけが再登場
+  const all = modeState(true);
+  const r2 = E.generatePlan({ mode: 'machine', state: all, seed: 3 });
+  assert.ok(r2.ok); assert.strictEqual(E.validate(r2.slots).repeats, D.CATS.reduce((s, c) => s + Math.max(0, 4 - D.EXERCISES.filter(e => e.cat === c.id).length), 0));
+});
+
+test('HIIT: 学習キーは 種目@hiit、高強度同士・きつい同士は組まない／代替もHIITから選ぶ', () => {
+  const st = modeState(false);
+  const r = E.generatePlan({ mode: 'mix', state: st, seed: 9 });
+  const alts = E.alternativesAt(r.slots, 15, st, 'mix', { sameCat: true });
+  assert.ok(alts.length > 0);
+  alts.forEach(a => { assert.strictEqual(a.kind, 'hiit'); assert.strictEqual(a.machineId, 'hiit'); assert.strictEqual(a.cat, r.slots[15].cat); assert.ok(!r.slots.some(s => s.exId === a.exId)); });
+  const m = E.alternativesAt(r.slots, 3, st, 'mix', { sameCat: true });
+  m.forEach(a => assert.strictEqual(a.kind, 'machine'));
+  // きついHIIT同士はペアにしない
+  const h1 = H.HIIT.filter(e => e.enabled);
+  const sess = fakeSession(1, h1.slice(0, 40).map(e => ({ exId: e.id, machineId: 'hiit', cat: e.cat, status: 'done', eval: { feel: 'hard', ach: 'done' } })));
+  const st2 = Object.assign({}, st, { sessions: [sess] });
+  for (let seed = 1; seed <= 20; seed++) {
+    const p = E.generatePlan({ mode: 'hiit', state: st2, seed });
+    assert.ok(p.ok);
+    const L = E.learn(st2.sessions);
+    const lab = s => (L.diff[s.exId + '@hiit'] || {}).label || 'unrated';
+    assert.strictEqual(E.validate(p.slots, lab).hardPairs, 0);
+  }
+});
+
+test('固定: ミックスで後半を固定して再生成すると、固定枠はそのまま・前半だけ作り直す', () => {
+  const st = modeState(false);
+  const r = E.generatePlan({ mode: 'mix', state: st, seed: 4 });
+  const locked = r.slots.map((s, i) => i >= 12 ? s : null);
+  const r2 = E.generatePlan({ mode: 'mix', state: st, seed: 77, lockedSlots: locked });
+  assert.ok(r2.ok);
+  for (let i = 12; i < 24; i++) assert.strictEqual(r2.slots[i].exId, r.slots[i].exId);
+  assert.strictEqual(new Set(r2.slots.map(s => s.exId)).size, 24);
 });
 
 console.log(`\n${pass} passed`);

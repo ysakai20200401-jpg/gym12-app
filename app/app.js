@@ -147,12 +147,14 @@
   }
   function hiitVideos(e) {
     if (!e.videos.length) return '<p class="fine">参考動画の位置情報はありません。</p>';
-    return `<div class="hvid">${e.videos.map((u, i) => `<a class="btn ghost sm" href="${esc(u)}" target="_blank" rel="noopener">参考動画${e.videos.length > 1 ? ' ' + (i + 1) : ''}を開く</a>`).join('')}</div>
-      <p class="fine">YouTube の該当位置（概算）が開きます。${e.check === '推定' ? '動作は推定で、動画では未確認です。' : ''}</p>`;
+    const n = e.videos.length > 1;
+    return `<div class="hvid">${e.videos.map((u, i) => `<button class="btn sm" data-act="vidPlay" data-u="${esc(u)}">▶ 参考動画${n ? ' ' + (i + 1) : ''}をここで再生</button><a class="btn ghost sm" href="${esc(u)}" target="_blank" rel="noopener">YouTubeで開く</a>`).join('')}</div>
+      <div class="hvbox"></div>
+      <p class="fine">動画は該当位置（概算）から再生します。上のアニメーションは動作説明をもとにしたオリジナルの簡易図です。${e.check === '推定' ? '動作は推定で、動画では未確認です。' : ''}</p>`;
   }
   // 運動中の動き方表示：マシンは動作図、HIITは説明と負荷の目安
   function howBlock(e) {
-    if (e.kind === 'hiit') return `<div class="hiit-how"><p>${esc(e.desc)}</p>${hiitMeta(e)}${hiitVideos(e)}</div>`;
+    if (e.kind === 'hiit') return `<div class="wk-fig fig" data-fig="${e.id}" id="wkfig"></div><div class="hiit-how"><p>${esc(e.desc)}</p>${hiitMeta(e)}${hiitVideos(e)}</div>`;
     return `<div class="wk-fig fig" data-fig="${e.pose}" id="wkfig"></div>`;
   }
 
@@ -725,6 +727,7 @@
         const st = S.exercises[ex.id] || {};
         inner = `<div class="sheethead">${catChip(ex.cat)}<h2>${esc(ex.name)}</h2></div>
           <p class="fine">${ex.id} ｜ ${st.enabled ? '抽選の対象' : '抽選の対象外'}${rec && (rec.reps || rec.memo) ? `　前回: ${esc([rec.reps, rec.memo].filter(Boolean).join(' '))}` : ''}</p>
+          ${figureBlock({ pose: ex.id }, 'sheetfig')}
           <div class="hiit-how light"><p>${esc(ex.desc)}</p>${hiitMeta(ex)}${hiitVideos(ex)}</div>
           ${slotBtns}`;
       } else inner = `<div class="sheethead">${catChip(ex.cat)}<h2>${esc(ex.name)}</h2></div>
@@ -769,7 +772,7 @@
         <p class="fine">参考: Mayo Clinic, Weight training: Do's and don'ts of proper technique</p>
         <button class="btn primary wide" data-act="closeSheet">閉じる</button>`;
     } else if (sh.type === 'stills') {
-      inner = `<div class="sheethead"><h2>開始姿勢と終了姿勢</h2></div><div class="stills" id="stillsbox"></div><button class="btn primary wide" data-act="closeSheet">閉じる</button>`;
+      inner = `<div class="sheethead"><h2>${window.GymHiitFig && window.GymHiitFig.has(sh.pose) ? '動きの流れ（コマ）' : '開始姿勢と終了姿勢'}</h2></div><div class="stills" id="stillsbox"></div><button class="btn primary wide" data-act="closeSheet">閉じる</button>`;
     }
     return `<div class="sheet-bg" data-act="sheetBg"></div><div class="sheet" role="dialog">${inner}</div>`;
   }
@@ -856,6 +859,12 @@
     lightbox(d) { ui.lightbox = d.p; render(true); },
     figToggle(d, btn) { const f = figs[d.fid]; if (!f) return; if (f.playing) { f.stop(); btn.textContent = '再生'; } else { f.play(); btn.textContent = '一時停止'; } },
     figStep(d) { const f = figs[d.fid]; if (f) { f.step(); const b = document.querySelector(`[data-act="figToggle"][data-fid="${d.fid}"]`); if (b) b.textContent = '再生'; } },
+    vidPlay(d, btn) {
+      const m = /(?:youtu\.be\/|v=)([\w-]{11})/.exec(d.u), t = /[?&]t=(\d+)/.exec(d.u);
+      const box = btn.closest('.hiit-how').querySelector('.hvbox');
+      if (!m || !box) return;
+      box.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${m[1]}?start=${t ? t[1] : 0}&autoplay=1&playsinline=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen title="参考動画"></iframe>`;
+    },
     figStills(d) { ui.sheet = Object.assign({}, ui.sheet || {}, { type: 'stills', pose: d.pose, prev: ui.sheet }); renderSheet(); },
     pain() { ui.sheet = { type: 'pain' }; renderSheet(); },
     toggleSet(d) { S.settings[d.k] = !S.settings[d.k]; save(); render(); },

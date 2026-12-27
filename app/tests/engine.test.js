@@ -250,25 +250,31 @@ test('HIIT: Excelの94種目を収録し、抽選対象74・除外20、全種目
   assert.strictEqual(new Set(E.ALL_EX.map(e => e.id)).size, E.ALL_EX.length); // マシンとHIITでIDが重ならない
 });
 
-test('時間: マシン=各セット前に準備30秒・インターバルなし（42:00）／HIIT=セット間30秒（41:30）／ミックス=前半準備・後半インターバル', () => {
+test('時間: マシン=各種目の前に準備30秒・インターバルなし（48:00）／HIIT=セット間30秒（41:30）／ミックス=前半は各種目前に準備・後半インターバル（45:00）', () => {
+  const work = P => P.filter(p => p.type === 'work');
   const M = E.buildPhases('machine');
   assert.strictEqual(M.filter(p => p.type === 'rest').length, 0);
-  assert.strictEqual(M.filter(p => p.type === 'prep').length, 12);
-  for (let r = 0; r < 12; r++) { const i = M.findIndex(p => p.type === 'work' && p.round === r); assert.strictEqual(M[i - 1].type, 'prep'); assert.strictEqual(M[i - 1].dur, 30); }
-  assert.strictEqual(E.totalSec(M), 2520);
+  assert.strictEqual(M.filter(p => p.type === 'prep').length, 24);
+  M.forEach((p, i) => { if (p.type === 'work') { assert.strictEqual(M[i - 1].type, 'prep'); assert.strictEqual(M[i - 1].dur, 30); assert.strictEqual(M[i - 1].ab, p.ab); } });
+  assert.strictEqual(work(M).length, 24);
+  assert.strictEqual(E.totalSec(M), 2880);
   const HP = E.buildPhases('hiit');
   assert.strictEqual(HP.filter(p => p.type === 'prep').length, 0);
   assert.strictEqual(HP.filter(p => p.type === 'rest').length, 11);
   assert.strictEqual(E.totalSec(HP), 2490); assert.strictEqual(E.TOTAL_SEC, 2490);
+  // HIIT はセット内に準備や休憩を挟まない
+  HP.forEach((p, i) => { if (p.ab === 'A') assert.strictEqual(HP[i + 1].slot, p.slot + 1); });
   const X = E.buildPhases('mix');
-  for (let r = 0; r < 12; r++) {
-    const i = X.findIndex(p => p.type === 'work' && p.round === r);
-    if (r < 6) assert.strictEqual(X[i - 1].type, 'prep');
-    else assert.strictEqual(X[i - 1].type, 'rest');
-  }
-  assert.strictEqual(E.totalSec(X), 2520);
-  // 2種目ずつ（A→B）で、セット内に準備や休憩は挟まない
-  [M, HP, X].forEach(P => P.forEach((p, i) => { if (p.ab === 'A') assert.strictEqual(P[i + 1].ab, 'B'); }));
+  X.forEach((p, i) => {
+    if (p.type !== 'work') return;
+    if (p.round < 6) assert.strictEqual(X[i - 1].type, 'prep');
+    else if (p.ab === 'A') assert.strictEqual(X[i - 1].type, 'rest');
+    else assert.strictEqual(X[i - 1].type, 'work');
+  });
+  assert.strictEqual(work(X).length, 24);
+  assert.strictEqual(E.totalSec(X), 2700);
+  // スロット順は 0..23 のまま
+  [M, HP, X].forEach(P => assert.deepStrictEqual(work(P).map(p => p.slot), Array.from({ length: 24 }, (_, i) => i)));
 });
 
 test('被りなし: HIITモードは24枠すべて別種目、分類の連続なし・同じ主部位のペアなし（100通り）', () => {

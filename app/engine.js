@@ -415,9 +415,11 @@
   function buildPhases(mode) {
     const P = [];
     for (let r = 0; r < ROUNDS; r++) {
-      if (isMachineSet(mode, r)) P.push({ type: 'prep', round: r, dur: PREP_SEC });
+      const mc = isMachineSet(mode, r);   // マシン: 各種目の前に準備30秒（移動・重量セット）
+      if (mc) P.push({ type: 'prep', round: r, ab: 'A', dur: PREP_SEC });
       else if (r > 0) P.push({ type: 'rest', round: r - 1, dur: REST_SEC });
       P.push({ type: 'work', round: r, ab: 'A', slot: r * 2, dur: WORK_SEC });
+      if (mc) P.push({ type: 'prep', round: r, ab: 'B', dur: PREP_SEC });
       P.push({ type: 'work', round: r, ab: 'B', slot: r * 2 + 1, dur: WORK_SEC });
     }
     return P;

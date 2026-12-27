@@ -18,7 +18,7 @@
   const totalOf = se => E.totalSec(PH(se));
   const contentMode = se => (se && se.mode) || 'machine';
   const MODE_JA = {
-    machine: { name: 'マシン', desc: 'マシン12セット ｜ 各セットの前に準備30秒' },
+    machine: { name: 'マシン', desc: 'マシン12セット ｜ 各種目の前に準備30秒' },
     hiit: { name: 'HIIT', desc: '自重12セット ｜ セット間インターバル30秒' },
     mix: { name: 'ミックス', desc: '前半6セット マシン → 後半6セット HIIT' },
   };
@@ -251,7 +251,7 @@
       const P = PH(se), setStart = {};
       let acc = 0; P.forEach(ph => { if (ph.type === 'work' && ph.ab === 'A') setStart[ph.round] = acc; acc += ph.dur; });
       for (let r = 0; r < 12; r++) {
-        if (mode === 'mix' && (r === 0 || r === 6)) rounds += `<div class="parthead">${r === 0 ? 'マシン（SET 1〜6・各セット前に準備30秒）' : 'HIIT（SET 7〜12・セット間インターバル30秒）'}</div>`;
+        if (mode === 'mix' && (r === 0 || r === 6)) rounds += `<div class="parthead">${r === 0 ? 'マシン（SET 1〜6・各種目の前に準備30秒）' : 'HIIT（SET 7〜12・セット間インターバル30秒）'}</div>`;
         const cell = i => {
           const s = se.slots[i], ex = exById[s.exId], l = labelOf(s.exId, s.machineId, L);
           return `<button class="cell" data-act="slot" data-i="${i}" style="--c:${catById[s.cat].color}">
@@ -351,10 +351,23 @@
       </section>
       ${canSwap ? `<button class="btn ghost wide sm" data-act="orderSwap">「${esc(exById[se.slots[other].exId].name)}」から始める（1:30から）</button>` : ''}
       ${howBlock(ex)}
+      ${first && PHASES[t.idx + 1] && PHASES[t.idx + 1].type === 'prep' ? `<section class="wk-next">
+        ${thumb(se.slots[other])}
+        <div><div class="k">このあと 準備30秒 → 2種目目</div><div class="v"><b>${esc(exById[se.slots[other].exId].name)}</b></div></div>
+      </section>` : ''}
       ${!first ? (nx ? `<section class="wk-next">
         ${thumb(nx)}
         <div><div class="k">このあと ${PHASES[t.idx + 1] && PHASES[t.idx + 1].type === 'prep' ? '準備30秒' : 'インターバル30秒'} → SET ${pad2(nx.round + 1)}</div><div class="v"><b>${esc(nex.name)}</b> ／ ${esc(exById[se.slots[nextIdx ^ 1].exId].name)}</div></div>
       </section>` : '<section class="wk-next"><div class="k">次</div><div class="v">最後の種目です。終わったら評価へ。</div></section>') : ''}`;
+    } else if (ph.type === 'prep' && ph.ab === 'B') {
+      const r = ph.round, b = r * 2 + 1;
+      body = `${timer}
+      <section class="wk-restnext">
+        <div class="k">準備 — 次は SET ${pad2(r + 1)} の2種目目（移動・重量をセット）</div>
+        <div class="pair">${pairCard(b, 'next')}${pairCard(b - 1, 'done')}</div>
+        ${howBlock(exById[se.slots[b].exId])}
+      </section>
+      <button class="btn ghost wide" data-act="extend">準備 ＋30秒</button>`;
     } else {
       const r = nx.round, a = r * 2;
       body = `${timer}

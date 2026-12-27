@@ -352,4 +352,19 @@ test('固定: ミックスで後半を固定して再生成すると、固定枠
   assert.strictEqual(new Set(r2.slots.map(s => s.exId)).size, 24);
 });
 
+test('HIIT動作アニメ: 94種目すべてに定義があり、各姿勢の数値が有限', () => {
+  globalThis.window = globalThis.window || globalThis;
+  require('../hiitfig.js');
+  const F = globalThis.window.GymHiitFig;
+  H.HIIT.forEach(e => {
+    assert.ok(F.has(e.id), e.id + ' のアニメがない');
+    const seq = F.SEQ[e.id];
+    assert.ok(seq.f.length >= 2, e.id + ' はキーフレームが2つ以上');
+    seq.f.forEach((k, i) => {
+      const nums = [k.hip[0], k.hip[1], k.t, k.d].concat(...['nl', 'fl', 'na', 'fa'].map(l => k[l].a || k[l].p || k[l].r));
+      assert.ok(nums.every(Number.isFinite), `${e.id} の${i + 1}コマ目に数値でない値`);
+    });
+  });
+});
+
 console.log(`\n${pass} passed`);

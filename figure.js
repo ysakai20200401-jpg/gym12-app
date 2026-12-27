@@ -214,6 +214,7 @@
     const def = POSES[poseName];
     container.innerHTML = '';
     container.classList.add('fx');
+    if (!def && root.GymHiitFig && root.GymHiitFig.has(poseName)) return root.GymHiitFig.mount(container, poseName, opts);
     if (!def) { container.textContent = '動作見本なし'; return { destroy() {} }; }
     const svg = el('svg', { viewBox: '0 0 200 190', class: 'fx-svg', role: 'img', 'aria-label': '動作見本' }, container);
     const defs = el('defs', {}, svg);
@@ -258,6 +259,7 @@
   function stills(container, poseName) {
     const def = POSES[poseName];
     container.innerHTML = '';
+    if (!def && root.GymHiitFig && root.GymHiitFig.has(poseName)) return root.GymHiitFig.stills(container, poseName);
     if (!def) return;
     [['a', '開始姿勢'], ['b', '終了姿勢']].forEach(([k, name]) => {
       const box = document.createElement('div'); box.className = 'fx-still';

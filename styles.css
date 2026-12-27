@@ -303,3 +303,18 @@ body:has(.view-workout) { background: var(--navy); }
 .catfilter button.on { background: var(--c, var(--teal)); color: #fff; }
 .sec small { color: var(--muted, #6b7c80); font-weight: 600; }
 .wk .hiit-how .fine { color: #9FC2C6; }
+
+/* v1.3 HIIT 動作アニメーション */
+.hx-floor { stroke: #C9D5D7; stroke-width: 2; stroke-linecap: round; }
+.hx-mark { stroke: var(--teal2); stroke-width: 3; }
+.hx-limb, .hx-torso { stroke: var(--navy); stroke-linecap: round; }
+.hx-torsof { fill: var(--navy); stroke: var(--navy); stroke-width: 6; stroke-linejoin: round; }
+.hx-head { fill: var(--navy); } .hx-eye { fill: #fff; }
+.hx-arm { stroke: #4F8E9E; stroke-linecap: round; } .hx-hand { fill: #E0703A; }
+.hx-far { stroke: #A3B4B8; stroke-linecap: round; } .hx-farA { stroke: #B3CDD4; stroke-linecap: round; } .hx-farH { fill: #EDB497; }
+.hx-ghost { opacity: .12; }
+.hvbox iframe { display: block; width: 100%; aspect-ratio: 16/9; border: 0; border-radius: 10px; margin-top: 8px; background: #000; }
+.hvid .btn { padding: 0 12px; }
+.wk .hvid .btn:not(.ghost) { background: var(--teal); color: #fff; }
+.hiit-how > p.fine { font-size: 12px; font-weight: 400; margin: 6px 0 0; }
+.wk .hiit-how { margin-top: 8px; }
